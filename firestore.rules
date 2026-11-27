@@ -1,0 +1,335 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'siyakhongasac@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    // --- Validation Helpers ---
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'grantedAt']) &&
+        data.keys().hasOnly(['email', 'grantedAt']) &&
+        data.email is string && data.email.size() > 3 && data.email.size() <= 160 &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidLearnerProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'fullName', 'phone', 'highSchool', 'gradeLevel',
+          'physicalAddress', 'province', 'disabilityStatus', 'disabilityNotes',
+          'guardianName', 'guardianPhone', 'calculatedAps',
+          'universitiesAppliedCount', 'tvetsAppliedCount',
+          'bursariesAppliedCount', 'activeApplicationsCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'phone', 'highSchool', 'gradeLevel',
+          'physicalAddress', 'province', 'disabilityStatus', 'disabilityNotes',
+          'guardianName', 'guardianPhone', 'calculatedAps',
+          'universitiesAppliedCount', 'tvetsAppliedCount',
+          'bursariesAppliedCount', 'activeApplicationsCount',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.highSchool is string && data.highSchool.size() <= 140 &&
+        data.gradeLevel in ['Grade 11', 'Grade 12', 'Matric Completed', 'Adult Matric'] &&
+        data.physicalAddress is string && data.physicalAddress.size() <= 240 &&
+        data.province is string && data.province.size() <= 60 &&
+        data.disabilityStatus in ['None', 'Physical', 'Visual', 'Hearing', 'Learning', 'Other'] &&
+        data.disabilityNotes is string && data.disabilityNotes.size() <= 400 &&
+        data.guardianName is string && data.guardianName.size() <= 120 &&
+        data.guardianPhone is string && data.guardianPhone.size() <= 40 &&
+        data.calculatedAps is number && data.calculatedAps >= 0 && data.calculatedAps <= 60 &&
+        data.universitiesAppliedCount is int && data.universitiesAppliedCount >= 0 && data.universitiesAppliedCount <= 100 &&
+        data.tvetsAppliedCount is int && data.tvetsAppliedCount >= 0 && data.tvetsAppliedCount <= 100 &&
+        data.bursariesAppliedCount is int && data.bursariesAppliedCount >= 0 && data.bursariesAppliedCount <= 100 &&
+        data.activeApplicationsCount is int && data.activeApplicationsCount >= 0 && data.activeApplicationsCount <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminInternalNote(data) {
+      return data.keys().hasAll(['authorEmail', 'note', 'priority', 'createdAt']) &&
+        data.keys().hasOnly(['authorEmail', 'note', 'priority', 'createdAt']) &&
+        data.authorEmail is string && data.authorEmail.size() >= 3 && data.authorEmail.size() <= 160 &&
+        data.note is string && data.note.size() >= 1 && data.note.size() <= 2000 &&
+        data.priority in ['Normal', 'Follow-Up', 'Urgent'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidTertiaryApplication(data) {
+      return data.keys().hasAll([
+          'learnerUid', 'learnerName', 'institutionName', 'category',
+          'portalType', 'programChoice', 'status', 'referenceNumber',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'learnerUid', 'learnerName', 'institutionName', 'category',
+          'portalType', 'programChoice', 'status', 'referenceNumber',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.learnerUid) &&
+        data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 120 &&
+        data.institutionName is string && data.institutionName.size() >= 1 && data.institutionName.size() <= 160 &&
+        data.category in ['university', 'tvet', 'bursary'] &&
+        data.portalType in ['Coltech', 'ITS Enabler', 'Native', 'Bursary Portal'] &&
+        data.programChoice is string && data.programChoice.size() >= 1 && data.programChoice.size() <= 160 &&
+        data.status in ['Requested', 'Submitted', 'Under Review', 'Conditional Offer', 'Firm Offer', 'Registered'] &&
+        data.referenceNumber is string && data.referenceNumber.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderRecord(data) {
+      return data.keys().hasAll([
+          'userUid', 'customerName', 'customerEmail', 'customerPhone',
+          'paymentMethod', 'packageNames', 'itemCount', 'totalAmount',
+          'whatsappDispatched', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userUid', 'customerName', 'customerEmail', 'customerPhone',
+          'paymentMethod', 'packageNames', 'itemCount', 'totalAmount',
+          'whatsappDispatched', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userUid) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 160 &&
+        data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 40 &&
+        data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 80 &&
+        data.packageNames is list && data.packageNames.size() > 0 && data.packageNames.size() <= 25 && data.packageNames[0] is string &&
+        data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 50 &&
+        data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 1000000 &&
+        data.whatsappDispatched is bool &&
+        data.status in ['Pending Verification', 'Confirmed', 'Processing', 'Completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProspectusRecord(data) {
+      return data.keys().hasAll([
+          'institutionName', 'institutionType', 'year', 'title',
+          'summary', 'extractedContent', 'uploadedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'institutionName', 'institutionType', 'year', 'title',
+          'summary', 'extractedContent', 'uploadedByUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.institutionName is string && data.institutionName.size() >= 2 && data.institutionName.size() <= 160 &&
+        data.institutionType in ['University', 'TVET College', 'Bursary Scheme'] &&
+        data.year is string && data.year.size() >= 4 && data.year.size() <= 10 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
+        data.summary is string && data.summary.size() <= 1000 &&
+        data.extractedContent is string && data.extractedContent.size() >= 10 && data.extractedContent.size() <= 40000 &&
+        isValidId(data.uploadedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMarketplaceItem(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'price', 'stock', 'description',
+          'imageUrl', 'active', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'category', 'price', 'stock', 'description',
+          'imageUrl', 'active', 'updatedAt',
+          'sku', 'brand', 'compareAtPrice', 'fulfillmentType',
+          'supplierPlatform', 'externalProductUrl', 'supplierSku',
+          'supplierCost', 'commissionRate', 'shippingEstimate', 'specs'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 140 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        data.price is number && data.price > 0 && data.price <= 200000 &&
+        data.stock is int && data.stock >= 0 && data.stock <= 10000 &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 500 &&
+        data.imageUrl is string && data.imageUrl.size() >= 5 && data.imageUrl.size() <= 500 &&
+        data.imageUrl.matches('^(/|https://).*') &&
+        data.active is bool &&
+        data.updatedAt is timestamp &&
+        (!('sku' in data) || (data.sku is string && data.sku.size() <= 64)) &&
+        (!('brand' in data) || (data.brand is string && data.brand.size() <= 80)) &&
+        (!('compareAtPrice' in data) || (data.compareAtPrice is number && data.compareAtPrice >= 0 && data.compareAtPrice <= 200000)) &&
+        (!('fulfillmentType' in data) || (data.fulfillmentType in ['in-stock', 'affiliate', 'dropshipping'])) &&
+        (!('supplierPlatform' in data) || (data.supplierPlatform is string && data.supplierPlatform.size() <= 60)) &&
+        (!('externalProductUrl' in data) || (data.externalProductUrl is string && data.externalProductUrl.size() <= 500 && (data.externalProductUrl == '' || data.externalProductUrl.matches('^https://.*')))) &&
+        (!('supplierSku' in data) || (data.supplierSku is string && data.supplierSku.size() <= 80)) &&
+        (!('supplierCost' in data) || (data.supplierCost is number && data.supplierCost >= 0 && data.supplierCost <= 200000)) &&
+        (!('commissionRate' in data) || (data.commissionRate is string && data.commissionRate.size() <= 30)) &&
+        (!('shippingEstimate' in data) || (data.shippingEstimate is string && data.shippingEstimate.size() <= 80)) &&
+        (!('specs' in data) || (data.specs is list && data.specs.size() <= 10 && (data.specs.size() == 0 || data.specs[0] is string)));
+    }
+
+    // --- Collection Rules ---
+
+    // Connection test document
+    match /test/{docId} {
+      allow get: if isValidId(docId) && docId == 'connection';
+    }
+
+    // Admin registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(uid) && isAdmin() && isValidAdminRecord(incoming());
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Learners & Parents Dossiers (Banking-style Isolation)
+    match /learners/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(uid) && isValidLearnerProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(uid) &&
+          incoming().uid == request.auth.uid &&
+          incoming().universitiesAppliedCount == 0 &&
+          incoming().tvetsAppliedCount == 0 &&
+          incoming().bursariesAppliedCount == 0 &&
+          incoming().activeApplicationsCount == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time
+        )
+      );
+
+      allow update: if isValidId(uid) && isValidLearnerProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'phone', 'highSchool', 'gradeLevel',
+              'physicalAddress', 'province', 'disabilityStatus', 'disabilityNotes',
+              'guardianName', 'guardianPhone', 'calculatedAps', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(uid) && isAdmin();
+
+      // Confidential Representative Notes: Strictly Admin Only
+      match /adminNotes/{noteId} {
+        allow get, list: if isValidId(uid) && isAdmin();
+        allow create: if isValidId(uid) && isValidId(noteId) && isAdmin() &&
+          isValidAdminInternalNote(incoming()) &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(uid) && isValidId(noteId) && isAdmin() &&
+          isValidAdminInternalNote(incoming()) &&
+          incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(uid) && isValidId(noteId) && isAdmin();
+      }
+    }
+
+    // Individual Tertiary & Bursary Applications
+    match /applications/{applicationId} {
+      allow get: if isValidId(applicationId) && (isAdmin() || (isVerifiedUser() && existing().learnerUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.learnerUid == request.auth.uid);
+
+      allow create: if isValidId(applicationId) && isValidTertiaryApplication(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isVerifiedUser() &&
+            incoming().learnerUid == request.auth.uid &&
+            incoming().status == 'Requested' &&
+            incoming().referenceNumber == ''
+          )
+        );
+
+      allow update: if isValidId(applicationId) && isValidTertiaryApplication(incoming()) &&
+        incoming().learnerUid == existing().learnerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isValidId(applicationId) && isAdmin();
+    }
+
+    // Unified Cart Orders (Packages + Gadgets)
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || (isVerifiedUser() && existing().userUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.userUid == request.auth.uid);
+
+      allow create: if isValidId(orderId) && isValidOrderRecord(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isVerifiedUser() &&
+            incoming().userUid == request.auth.uid &&
+            incoming().status == 'Pending Verification'
+          )
+        );
+
+      allow update: if isValidId(orderId) && isValidOrderRecord(incoming()) &&
+        incoming().userUid == existing().userUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Prospectus Knowledge Base (Public Read, Admin Write)
+    match /prospectuses/{prospectusId} {
+      allow get, list: if true;
+      allow create: if isValidId(prospectusId) && isAdmin() &&
+        isValidProspectusRecord(incoming()) &&
+        incoming().uploadedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(prospectusId) && isAdmin() &&
+        isValidProspectusRecord(incoming()) &&
+        incoming().uploadedByUid == existing().uploadedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(prospectusId) && isAdmin();
+    }
+
+    // Gadget Marketplace Catalog (Public Read, Admin Write)
+    match /marketplaceItems/{itemId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(itemId) && isAdmin() &&
+        isValidMarketplaceItem(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+  }
+}

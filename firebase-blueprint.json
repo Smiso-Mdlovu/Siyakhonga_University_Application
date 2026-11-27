@@ -1,0 +1,165 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Marker document granting administrator access for Siyakhonga representatives.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "grantedAt"]
+    },
+    "LearnerProfile": {
+      "title": "LearnerProfile",
+      "description": "Learner or parent account dossier containing academic, contact, disability, and Siyakhonga application summary counts.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "highSchool": { "type": "string", "maxLength": 140 },
+        "gradeLevel": { "type": "string", "enum": ["Grade 11", "Grade 12", "Matric Completed", "Adult Matric"] },
+        "physicalAddress": { "type": "string", "maxLength": 240 },
+        "province": { "type": "string", "maxLength": 60 },
+        "disabilityStatus": { "type": "string", "enum": ["None", "Physical", "Visual", "Hearing", "Learning", "Other"] },
+        "disabilityNotes": { "type": "string", "maxLength": 400 },
+        "guardianName": { "type": "string", "maxLength": 120 },
+        "guardianPhone": { "type": "string", "maxLength": 40 },
+        "calculatedAps": { "type": "number" },
+        "universitiesAppliedCount": { "type": "integer" },
+        "tvetsAppliedCount": { "type": "integer" },
+        "bursariesAppliedCount": { "type": "integer" },
+        "activeApplicationsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "universitiesAppliedCount", "tvetsAppliedCount", "bursariesAppliedCount", "activeApplicationsCount", "createdAt", "updatedAt"]
+    },
+    "AdminInternalNote": {
+      "title": "AdminInternalNote",
+      "description": "Confidential administrator-only banking-style advisor notes attached to a learner dossier, hidden from client accounts.",
+      "type": "object",
+      "properties": {
+        "authorEmail": { "type": "string", "maxLength": 160 },
+        "note": { "type": "string", "maxLength": 2000 },
+        "priority": { "type": "string", "enum": ["Normal", "Follow-Up", "Urgent"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorEmail", "note", "priority", "createdAt"]
+    },
+    "TertiaryApplication": {
+      "title": "TertiaryApplication",
+      "description": "Individual university, TVET college, or bursary application managed by Siyakhonga on behalf of a learner.",
+      "type": "object",
+      "properties": {
+        "learnerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "learnerName": { "type": "string", "maxLength": 120 },
+        "institutionName": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["university", "tvet", "bursary"] },
+        "portalType": { "type": "string", "enum": ["Coltech", "ITS Enabler", "Native", "Bursary Portal"] },
+        "programChoice": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["Requested", "Submitted", "Under Review", "Conditional Offer", "Firm Offer", "Registered"] },
+        "referenceNumber": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["learnerUid", "learnerName", "institutionName", "category", "portalType", "programChoice", "status", "createdAt", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Unified cart order for application packages and marketplace gadgets with payment method and WhatsApp dispatch tracking.",
+      "type": "object",
+      "properties": {
+        "userUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "paymentMethod": { "type": "string", "maxLength": 80 },
+        "packageNames": { "type": "array" },
+        "itemCount": { "type": "integer" },
+        "totalAmount": { "type": "number" },
+        "whatsappDispatched": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["Pending Verification", "Confirmed", "Processing", "Completed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userUid", "customerName", "customerEmail", "customerPhone", "paymentMethod", "packageNames", "itemCount", "totalAmount", "whatsappDispatched", "status", "createdAt", "updatedAt"]
+    },
+    "ProspectusRecord": {
+      "title": "ProspectusRecord",
+      "description": "Admin-uploaded university or TVET prospectus text used as knowledge grounding for learner Q&A.",
+      "type": "object",
+      "properties": {
+        "institutionName": { "type": "string", "maxLength": 160 },
+        "institutionType": { "type": "string", "enum": ["University", "TVET College", "Bursary Scheme"] },
+        "year": { "type": "string", "maxLength": 10 },
+        "title": { "type": "string", "maxLength": 180 },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "extractedContent": { "type": "string", "maxLength": 40000 },
+        "uploadedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["institutionName", "institutionType", "year", "title", "summary", "extractedContent", "uploadedByUid", "createdAt", "updatedAt"]
+    },
+    "MarketplaceItem": {
+      "title": "MarketplaceItem",
+      "description": "Student gadget or study hardware item listed in the Siyakhonga Marketplace with full eCommerce, affiliate marketing, and dropshipping compatibility.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 60 },
+        "price": { "type": "number" },
+        "compareAtPrice": { "type": "number" },
+        "stock": { "type": "integer" },
+        "description": { "type": "string", "maxLength": 500 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "sku": { "type": "string", "maxLength": 64 },
+        "brand": { "type": "string", "maxLength": 80 },
+        "fulfillmentType": { "type": "string", "enum": ["in-stock", "affiliate", "dropshipping"] },
+        "supplierPlatform": { "type": "string", "maxLength": 60 },
+        "externalProductUrl": { "type": "string", "maxLength": 500 },
+        "supplierSku": { "type": "string", "maxLength": 80 },
+        "supplierCost": { "type": "number" },
+        "commissionRate": { "type": "string", "maxLength": 30 },
+        "shippingEstimate": { "type": "string", "maxLength": 80 },
+        "specs": { "type": "array" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "price", "stock", "description", "imageUrl", "active", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Administrator privilege documents."
+    },
+    "/learners/{uid}": {
+      "schema": { "$ref": "#/entities/LearnerProfile" },
+      "description": "Client/parent learner profile documents isolated per user."
+    },
+    "/learners/{uid}/adminNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/AdminInternalNote" },
+      "description": "Confidential banking-representative notes accessible only by administrators."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/TertiaryApplication" },
+      "description": "Tertiary institution and bursary applications tracked per learner."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Unified cart orders for packages and marketplace gadgets."
+    },
+    "/prospectuses/{prospectusId}": {
+      "schema": { "$ref": "#/entities/ProspectusRecord" },
+      "description": "Uploaded university and TVET prospectuses for AI Q&A reference."
+    },
+    "/marketplaceItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MarketplaceItem" },
+      "description": "Gadget marketplace product catalog."
+    }
+  }
+}

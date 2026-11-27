@@ -1,0 +1,6 @@
+{
+  "name": "Siyakhonga - Student Application Center",
+  "description": "Siyakhonga Pty Ltd Student Application Center bridges the distance between potential and opportunity, guiding learners into universities, TVET colleges, and national bursaries across South Africa.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
